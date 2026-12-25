@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+.env
+.env.*
+*.log
+__pycache__/
+*.pyc
+**/venv/
+**/.venv/
+ml/feedback*.csv

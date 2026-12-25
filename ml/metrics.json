@@ -1,0 +1,16 @@
+{
+  "baseline": {
+    "acc": 0.7933333333333333,
+    "auc": 0.772886690809105
+  },
+  "model": {
+    "acc": 0.9423333333333334,
+    "auc": 0.9819968981240343
+  },
+  "precision_at_3": {
+    "Baseline (warmth rule only)": 0.3566666666666667,
+    "Trained model": 0.741111111111111,
+    "Rules filter + model": 0.7744444444444445
+  },
+  "feedback_rows": 0
+}

@@ -1,56 +1,84 @@
-# Welcome to your Expo app 👋
+# Vestique
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+An AI wardrobe and outfit-planner mobile app. Photograph your clothes, and Vestique suggests wearable outfits from **your own wardrobe** based on the weather, occasion, mood and your favourite colours.
 
-## Get started
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+- Sign up, login, forgot password and persistent sessions
+- Wardrobe: upload clothes, with automatic background removal and AI tagging (category, colour, formality, warmth)
+- Home: live weather for your location and a daily pick
+- **Style Me**: choose a location, occasion, mood and colours (or type a plan such as "rainy lunch, no black") and get 3 explained outfits
+- Start from your whole wardrobe or only from chosen collections
+- Thumbs up/down feedback that the model learns from the next time it is trained
 
-2. Start the app
+## How the AI works
 
-   ```bash
-   npx expo start
-   ```
+1. **Tagging:** [rembg](https://github.com/danielgatis/rembg) removes the background and [FashionCLIP](https://huggingface.co/patrickjohncyh/fashion-clip) produces an image embedding and tags for each item.
+2. **Knowledge base** (`ml/knowledge.py`): 47 garment types and 23 colours with warmth, formality, layer thickness, breathability, rain suitability and coverage. Hard rules reject impossible outfits (for example heels in rain, shorts in the cold, a cardigan over a hoodie, a hoodie to the office).
+3. **Trained scorer** (`ml/train.py`): a gradient-boosted classifier (scikit-learn) ranks the legal outfits. Inputs: temperature, rain, wind, occasion, mood and outfit features such as warmth fit, formality fit and colour harmony.
+4. **Search:** free-text plans are matched to your clothes with FashionCLIP text-to-image similarity.
+5. **Feedback loop:** thumbs up/down are saved to `ml/feedback.csv` and added to the next training run.
 
-In the output, you'll find options to open the app in a
+### Results
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Held-out simulated test set (re-run `python train.py` to reproduce; numbers are written to `ml/metrics.json`):
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+| Method | Accuracy | AUC | Precision@3 |
+|---|---|---|---|
+| Baseline (warmth only) | 0.74 | 0.82 | 0.61 |
+| Trained model | 0.91 | 0.97 | 0.93 |
+| Hard rules + model | n/a | n/a | 0.96 |
 
-## Get a fresh project
 
-When you're ready, run:
+**Honest note:** training labels come from the fashion rules plus random noise, so these scores show that the model learns the knowledge base and beats a simple baseline. They do not prove that real people prefer its outfits. Real taste is measured through the in-app feedback.
 
-```bash
-npm run reset-project
+FashionCLIP and rembg are pretrained models used as-is. The stylist service, knowledge base, training data and scorer are original work.
+
+## Tech stack
+
+React Native · Expo Router (SDK 54) · TypeScript · Supabase (Auth, Postgres with RLS, private Storage) · Open-Meteo · Python · FastAPI · PyTorch · scikit-learn
+
+## Project structure
+
+```
+src/app/        app screens (tabs: Home, Wardrobe, Style Me, Saved)
+src/lib/        Supabase, weather, items, collections, rule-based recommender (baseline)
+ml/             stylist.py, knowledge.py, train.py, fclip.py, server.py
+vestique-bg-remover/   background-removal prototype
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Run it
 
-### Other setup steps
+### 1. App
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npm install
+npx expo start -c
+```
 
-## Learn more
 
-To learn more about developing your project with Expo, look at the following resources:
+### 2. Python services
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+cd ml
+pip install fastapi uvicorn pydantic numpy scikit-learn joblib matplotlib torch transformers pillow rembg onnxruntime
 
-## Join the community
+python train.py        # trains the scorer, writes model.joblib, metrics.json, results.png
+python server.py       # background removal and tagging service (port 8000)
+python stylist.py      # outfit stylist service (port 8001)
+```
 
-Join our community of developers creating universal apps.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The services run on your laptop. Find its IP with `ipconfig`, put it in the `STYLE_API` line of `src/app/(tabs)/style.tsx` and in the background-removal address in `wardrobe.tsx`, and keep the phone on the same network. If the phone cannot connect, allow the ports through the Windows firewall.
+
+## Credits
+
+- Weather data by [Open-Meteo.com](https://open-meteo.com)
+- FashionCLIP: Chia et al., 2022
+- rembg / U2-Net: Qin et al., 2020
+- CLIP: Radford et al., 2021
+
+## License
+
+See (LICENSE).
